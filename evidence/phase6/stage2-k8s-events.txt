@@ -1,0 +1,79 @@
+=== OUTAGE EVENTS (deloitte-tx-obs) ===
+5m47s       Warning   NodeNotReady            pod/node-exporter-vhzcp                    Node is not ready
+5m47s       Warning   NodeNotReady            pod/correlator-7c86cf6cdf-rgp5d            Node is not ready
+5m47s       Warning   NodeNotReady            pod/tomcat-app-9b6978497-t8v8x             Node is not ready
+47s         Normal    TaintManagerEviction    pod/otel-collector-69657b5cf4-tptdl        Marking for deletion Pod deloitte-tx-obs/otel-collector-69657b5cf4-tptdl
+47s         Normal    SuccessfulCreate        replicaset/kube-state-metrics-7d858fd65c   Created pod: kube-state-metrics-7d858fd65c-dq75n
+47s         Normal    SuccessfulCreate        replicaset/envoy-l7-64cd4c595b             Created pod: envoy-l7-64cd4c595b-zzglv
+47s         Normal    TaintManagerEviction    pod/tomcat-app-9b6978497-t8v8x             Marking for deletion Pod deloitte-tx-obs/tomcat-app-9b6978497-t8v8x
+47s         Normal    TaintManagerEviction    pod/synthetic-firewall-7ff78ccf4b-tqw9k    Marking for deletion Pod deloitte-tx-obs/synthetic-firewall-7ff78ccf4b-tqw9k
+47s         Normal    SuccessfulCreate        replicaset/otel-collector-69657b5cf4       Created pod: otel-collector-69657b5cf4-4lxjl
+47s         Normal    SuccessfulCreate        replicaset/synthetic-firewall-7ff78ccf4b   Created pod: synthetic-firewall-7ff78ccf4b-cth9x
+47s         Normal    TaintManagerEviction    pod/grafana-759f8df658-54s2w               Marking for deletion Pod deloitte-tx-obs/grafana-759f8df658-54s2w
+47s         Normal    TaintManagerEviction    pod/correlator-7c86cf6cdf-rgp5d            Marking for deletion Pod deloitte-tx-obs/correlator-7c86cf6cdf-rgp5d
+47s         Normal    SuccessfulCreate        replicaset/correlator-7c86cf6cdf           Created pod: correlator-7c86cf6cdf-246vk
+47s         Normal    TaintManagerEviction    pod/kube-state-metrics-7d858fd65c-4dzhx    Marking for deletion Pod deloitte-tx-obs/kube-state-metrics-7d858fd65c-4dzhx
+47s         Normal    TaintManagerEviction    pod/envoy-l7-64cd4c595b-5gqk8              Marking for deletion Pod deloitte-tx-obs/envoy-l7-64cd4c595b-5gqk8
+46s         Normal    Created                 pod/synthetic-firewall-7ff78ccf4b-cth9x    Container created
+46s         Normal    Created                 pod/correlator-7c86cf6cdf-246vk            Container created
+46s         Normal    Pulled                  pod/tomcat-app-9b6978497-f82wn             Container image "docker.io/library/deloitte-obs-tomcat:phase2" already present on machine and can be accessed by the pod
+46s         Normal    Pulling                 pod/envoy-l7-64cd4c595b-zzglv              Pulling image "envoyproxy/envoy:v1.31.2"
+46s         Normal    Pulling                 pod/kube-state-metrics-7d858fd65c-dq75n    Pulling image "registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.13.0"
+46s         Normal    Pulling                 pod/otel-collector-69657b5cf4-4lxjl        Pulling image "otel/opentelemetry-collector-contrib:0.111.0"
+46s         Normal    SuccessfulCreate        replicaset/tomcat-app-9b6978497            Created pod: tomcat-app-9b6978497-f82wn
+46s         Normal    SuccessfulCreate        replicaset/grafana-759f8df658              Created pod: grafana-759f8df658-8m4mg
+46s         Normal    Pulled                  pod/synthetic-firewall-7ff78ccf4b-cth9x    Container image "python:3.12.5-alpine" already present on machine and can be accessed by the pod
+46s         Normal    Pulled                  pod/correlator-7c86cf6cdf-246vk            Container image "python:3.12.5-alpine" already present on machine and can be accessed by the pod
+46s         Normal    Started                 pod/correlator-7c86cf6cdf-246vk            Container started
+45s         Normal    Started                 pod/tomcat-app-9b6978497-f82wn             Container started
+45s         Normal    Started                 pod/synthetic-firewall-7ff78ccf4b-cth9x    Container started
+45s         Normal    Pulled                  pod/synthetic-firewall-7ff78ccf4b-cth9x    Container image "python:3.12.5-alpine" already present on machine and can be accessed by the pod
+45s         Normal    Started                 pod/synthetic-firewall-7ff78ccf4b-cth9x    Container started
+45s         Normal    Created                 pod/tomcat-app-9b6978497-f82wn             Container created
+45s         Normal    Started                 pod/tomcat-app-9b6978497-f82wn             Container started
+45s         Normal    Pulled                  pod/tomcat-app-9b6978497-f82wn             Container image "python:3.12.5-alpine" already present on machine and can be accessed by the pod
+45s         Normal    Created                 pod/tomcat-app-9b6978497-f82wn             Container created
+45s         Normal    Created                 pod/synthetic-firewall-7ff78ccf4b-cth9x    Container created
+44s         Normal    Pulled                  pod/kube-state-metrics-7d858fd65c-dq75n    Successfully pulled image "registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.13.0" in 1.737s (1.737s including waiting). Image size: 14427610 bytes.
+44s         Normal    Started                 pod/kube-state-metrics-7d858fd65c-dq75n    Container started
+44s         Normal    Created                 pod/kube-state-metrics-7d858fd65c-dq75n    Container created
+38s         Normal    Pulled                  pod/envoy-l7-64cd4c595b-zzglv              Successfully pulled image "envoyproxy/envoy:v1.31.2" in 7.544s (7.544s including waiting). Image size: 61258829 bytes.
+38s         Normal    Created                 pod/envoy-l7-64cd4c595b-zzglv              Container created
+38s         Normal    Created                 pod/envoy-l7-64cd4c595b-zzglv              Container created
+38s         Normal    Pulled                  pod/otel-collector-69657b5cf4-4lxjl        Successfully pulled image "otel/opentelemetry-collector-contrib:0.111.0" in 8.245s (8.245s including waiting). Image size: 73587938 bytes.
+38s         Normal    Started                 pod/envoy-l7-64cd4c595b-zzglv              Container started
+38s         Normal    Started                 pod/envoy-l7-64cd4c595b-zzglv              Container started
+38s         Normal    Pulled                  pod/envoy-l7-64cd4c595b-zzglv              Container image "python:3.12.5-alpine" already present on machine and can be accessed by the pod
+37s         Normal    Created                 pod/otel-collector-69657b5cf4-4lxjl        Container created
+37s         Normal    Started                 pod/otel-collector-69657b5cf4-4lxjl        Container started
+37s         Normal    Pulled                  pod/otel-collector-69657b5cf4-4lxjl        Container image "python:3.12.5-alpine" already present on machine and can be accessed by the pod
+37s         Normal    Created                 pod/otel-collector-69657b5cf4-4lxjl        Container created
+37s         Normal    Started                 pod/otel-collector-69657b5cf4-4lxjl        Container started
+
+=== DEFAULT EVENTS ===
+LAST SEEN   TYPE      REASON                           OBJECT            MESSAGE
+26m         Normal    Starting                         node/k3s-agent    
+34m         Normal    Starting                         node/k3s-server   
+34m         Warning   InvalidDiskCapacity              node/k3s-server   invalid capacity 0 on image filesystem
+34m         Normal    Starting                         node/k3s-server   Starting kubelet.
+34m         Normal    CertificateExpirationOK          node/k3s-server   Node and Certificate Authority certificates managed by k3s are OK
+34m         Normal    NodeAllocatableEnforced          node/k3s-server   Updated Node Allocatable limit across pods
+34m         Normal    NodeHasSufficientMemory          node/k3s-server   Node k3s-server status is now: NodeHasSufficientMemory
+34m         Normal    NodeReady                        node/k3s-server   Node k3s-server status is now: NodeReady
+34m         Normal    NodeHasSufficientPID             node/k3s-server   Node k3s-server status is now: NodeHasSufficientPID
+34m         Normal    NodeHasNoDiskPressure            node/k3s-server   Node k3s-server status is now: NodeHasNoDiskPressure
+34m         Normal    Synced                           node/k3s-server   Node synced successfully
+34m         Normal    NodePasswordValidationComplete   node/k3s-server   Deferred node password secret validation complete
+34m         Normal    RegisteredNode                   node/k3s-server   Node k3s-server event: Registered Node k3s-server in Controller
+26m         Normal    CertificateExpirationOK          node/k3s-agent    Node and Certificate Authority certificates managed by k3s are OK
+26m         Warning   InvalidDiskCapacity              node/k3s-agent    invalid capacity 0 on image filesystem
+26m         Normal    NodeAllocatableEnforced          node/k3s-agent    Updated Node Allocatable limit across pods
+26m         Normal    NodeHasSufficientMemory          node/k3s-agent    Node k3s-agent status is now: NodeHasSufficientMemory
+26m         Normal    NodeHasNoDiskPressure            node/k3s-agent    Node k3s-agent status is now: NodeHasNoDiskPressure
+26m         Normal    Starting                         node/k3s-agent    Starting kubelet.
+26m         Normal    NodeHasSufficientPID             node/k3s-agent    Node k3s-agent status is now: NodeHasSufficientPID
+26m         Normal    NodeReady                        node/k3s-agent    Node k3s-agent status is now: NodeReady
+26m         Normal    Synced                           node/k3s-agent    Node synced successfully
+26m         Normal    RegisteredNode                   node/k3s-agent    Node k3s-agent event: Registered Node k3s-agent in Controller
+5m47s       Normal    NodeNotReady                     node/k3s-agent    Node k3s-agent status is now: NodeNotReady
+

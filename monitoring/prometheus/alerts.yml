@@ -1,0 +1,67 @@
+groups:
+  - name: observability-pipeline-alerts
+    rules:
+      - alert: ServiceTargetDown
+        expr: up == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Scrape target {{ $labels.job }} is DOWN"
+          description: "Prometheus lost reachability to {{ $labels.instance }} (job={{ $labels.job }})."
+
+      - alert: TomcatHigh5xxErrorRate
+        expr: |
+          (
+            sum(rate(tomcat_app_requests_total{status=~"5.."}[1m]))
+            / clamp_min(sum(rate(tomcat_app_requests_total[1m])), 0.001)
+          ) > 0.05
+          and sum(rate(tomcat_app_requests_total[1m])) > 0.05
+        for: 15s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Tomcat HTTP 5xx rate above 5%"
+          description: "Elevated application or timeout errors on tomcat-app."
+
+      - alert: HighTransactionLatencyP99
+        expr: |
+          histogram_quantile(0.99, sum(rate(tomcat_app_request_duration_ms_bucket[1m])) by (le)) > 1000
+        for: 15s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Tomcat P99 latency exceeds 1000ms"
+          description: "99th percentile transaction duration breached 1s SLA."
+
+      - alert: NetworkConnectionResetsOrDrops
+        expr: |
+          increase(router_drops_total[1m]) > 0
+          or increase(router_resets_total[1m]) > 0
+          or increase(fw_drops_total[1m]) > 0
+          or increase(fw_rejects_total[1m]) > 0
+          or increase(haproxy_backend_connection_errors_total[1m]) > 0
+        for: 5s
+        labels:
+          severity: critical
+        annotations:
+          summary: "L3/L4 network drops, firewall denials, or LB connection errors detected"
+          description: "Pre-L7 connection failures observed by Router, Firewall, or HAProxy L4."
+
+      - alert: TransactionCountMismatch
+        expr: abs(correlator_tx_mismatch{pair="envoy_minus_tomcat"}) > 0
+        for: 15s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Transaction count mismatch between Envoy L7 and Tomcat"
+          description: "Correlator detected non-zero difference between Envoy L7 and Tomcat transaction logs."
+
+      - alert: HealthyConnectionMissingTransactionInferred
+        expr: correlator_rca_findings_total{classification="INFERRED"} > 0
+        for: 10s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Healthy TCP connection with missing L7 transaction (INFERRED)"
+          description: "L4 devices recorded healthy TCP establishment without matching L7 transaction dispatch."

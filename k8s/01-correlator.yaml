@@ -1,0 +1,90 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: correlator
+  namespace: deloitte-tx-obs
+  labels:
+    app: correlator
+spec:
+  # Fixed ClusterIP inside K3s 10.43.0.0/16 CIDR so HAProxy UDP syslog resolves reliably
+  clusterIP: 10.43.200.20
+  selector:
+    app: correlator
+  ports:
+    - name: http
+      port: 9105
+      targetPort: 9105
+      protocol: TCP
+    - name: syslog-udp
+      port: 5514
+      targetPort: 5514
+      protocol: UDP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: correlator
+  namespace: deloitte-tx-obs
+  labels:
+    app: correlator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: correlator
+  template:
+    metadata:
+      labels:
+        app: correlator
+    spec:
+      containers:
+        - name: correlator
+          image: python:3.12.5-alpine
+          command:
+            - python
+            - /opt/correlator/correlator_service.py
+            - --log-dir
+            - /var/log/obs
+            - --tomcat-log
+            - /var/log/obs/tomcat_access.jsonl
+            - --http-port
+            - "9105"
+            - --syslog-port
+            - "5514"
+          ports:
+            - containerPort: 9105
+              name: http
+            - containerPort: 5514
+              name: syslog-udp
+              protocol: UDP
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 9105
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 9105
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 300m
+              memory: 192Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /opt/correlator
+              readOnly: true
+            - name: obs-logs
+              mountPath: /var/log/obs
+      volumes:
+        - name: scripts
+          configMap:
+            name: obs-python-scripts
+        - name: obs-logs
+          emptyDir: {}

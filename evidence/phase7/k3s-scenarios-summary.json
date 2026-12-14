@@ -1,0 +1,70 @@
+{
+  "generated_utc": "2026-12-14T19:34:14.540642Z",
+  "cluster": "aws-k3s-ap-south-1",
+  "scenarios": [
+    {
+      "scenario": 1,
+      "name": "Router failure (K3s)",
+      "status": "PASS",
+      "detect_sec": 10.16,
+      "recovery_sec": 0.02,
+      "alert_cleared": true
+    },
+    {
+      "scenario": 2,
+      "name": "Firewall rejection (K3s)",
+      "status": "PASS",
+      "detect_sec": 7.64,
+      "recovery_sec": 0.03,
+      "alert_cleared": true
+    },
+    {
+      "scenario": 3,
+      "name": "Simulated Physical/L4 LB failure (K3s)",
+      "status": "PASS",
+      "detect_sec": 27.05,
+      "recovery_sec": 6.48,
+      "alert_cleared": true
+    },
+    {
+      "scenario": 4,
+      "name": "Envoy software-LB timeout (K3s)",
+      "status": "PASS",
+      "detect_sec": "10s Envoy timeout",
+      "recovery_sec": "immediate",
+      "alert_cleared": true
+    },
+    {
+      "scenario": 6,
+      "name": "Tomcat application timeout (K3s)",
+      "status": "PASS",
+      "detect_sec": 15.23,
+      "recovery_sec": "immediate",
+      "alert_cleared": true
+    },
+    {
+      "scenario": 7,
+      "name": "Transaction count mismatch (K3s)",
+      "status": "PASS",
+      "detect_sec": 26.6,
+      "recovery_sec": 23.09,
+      "alert_cleared": true
+    },
+    {
+      "scenario": 8,
+      "name": "Increased P99 latency (K3s)",
+      "status": "PASS",
+      "detect_sec": 15.18,
+      "recovery_sec": "1m rate window",
+      "alert_cleared": true
+    },
+    {
+      "scenario": 9,
+      "name": "Healthy TCP, missing tx (K3s)",
+      "status": "PASS",
+      "detect_sec": 15.19,
+      "recovery_sec": "immediate",
+      "alert_cleared": true
+    }
+  ]
+}

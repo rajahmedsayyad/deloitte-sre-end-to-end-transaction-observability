@@ -1,0 +1,54 @@
+%% End-to-End Transaction Observability — 7-Hop Path & Out-of-Band Telemetry
+
+flowchart TB
+    subgraph PROD["PRODUCTION TRANSACTION PATH (Zero Inline Monitoring Dependency)"]
+        direction LR
+        C["1. Client<br/>(Python Tx Generator)"] --> R["2. Router (L3)<br/>[Simulated: tc netem / flow emitter]"]
+        R --> FW["3. Firewall (Security/NAT)<br/>[Simulated/Linux: iptables + conntrack]"]
+        FW --> PLB["4. Physical LB (L4)<br/>[Simulated: HAProxy TCP + SNAT]"]
+        PLB --> SLB["5. Software LB (L7 Boundary)<br/>[Real: Envoy / NGINX]"]
+        SLB --> K8S["6. K8s Node (K3s Ubuntu 24.04)<br/>[Real: kube-state-metrics + node_exporter]"]
+        K8S --> TOM["7. Tomcat App Pod<br/>[Real: OTel Java Agent + JMX]"]
+    end
+
+    subgraph OOB["OUT-OF-BAND TELEMETRY COLLECTORS (Async — Non-Blocking)"]
+        VEC["Vector / Fluent Bit<br/>(Router Flows, FW Syslog/NAT, L4 SNAT, L7 5-tuple Logs)"]
+        OTEL["OpenTelemetry Collector<br/>(OTLP Traces/Metrics + JMX + Prometheus Scrape)"]
+    end
+
+    R -.->|"Flow/Drop JSON"| VEC
+    FW -.->|"ACL/NAT/RST Syslog"| VEC
+    PLB -.->|"L4 Conn/SNAT Logs + :8404/metrics"| VEC
+    SLB -.->|"5-tuple <-> X-Request-ID + OTLP"| OTEL
+    SLB -.->|"Access JSON"| VEC
+    K8S -.->|"Node/Pod/Conntrack Metrics"| OTEL
+    TOM -.->|"OTLP Spans + JMX + JSON Logs"| OTEL
+
+    subgraph STORE["TELEMETRY STORAGE & CORRELATION ENGINE"]
+        PROM["Prometheus<br/>(L3/L4 + L7 + K8s + JVM Metrics)"]
+        LOKI["Grafana Loki<br/>(FW + LB + Tomcat Logs)"]
+        TEMPO["Grafana Tempo<br/>(Distributed Traces)"]
+        CORR["Python Correlation & Reconciler<br/>(5-tuple/NAT <-> X-Request-ID + Stage Gap + RCA)"]
+    end
+
+    VEC --> LOKI
+    PLB -.->|":8404/metrics"| PROM
+    OTEL --> PROM
+    OTEL --> LOKI
+    OTEL --> TEMPO
+
+    PROM --> CORR
+    LOKI --> CORR
+    TEMPO --> CORR
+
+    subgraph UI["UNIFIED OBSERVABILITY & DIAGNOSTICS"]
+        GRAF["Unified Grafana Dashboard<br/>(Separate Transaction L7 & Connection L3/L4 Views)"]
+        ALERTS["Prometheus Alert Rules<br/>(Threshold + Anomaly + Mismatch)"]
+        DIAG["Automated Diagnostic Scripts<br/>(conntrack, kubectl, JMX, curl)"]
+    end
+
+    PROM --> GRAF
+    LOKI --> GRAF
+    TEMPO --> GRAF
+    CORR --> GRAF
+    PROM --> ALERTS --> DIAG

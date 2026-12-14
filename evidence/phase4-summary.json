@@ -1,0 +1,130 @@
+{
+  "generated_utc": "2026-12-14T17:39:52.729818Z",
+  "scenarios": [
+    {
+      "scenario": 1,
+      "name": "Router failure",
+      "status": "PASS",
+      "detect_sec": 6.01,
+      "recovery_sec": 0.03,
+      "alert_cleared": true
+    },
+    {
+      "scenario": 2,
+      "name": "Firewall rejection",
+      "status": "PASS",
+      "detect_sec": 4.01,
+      "recovery_sec": 0.01,
+      "alert_cleared": true
+    },
+    {
+      "scenario": 3,
+      "name": "Physical/L4 LB failure",
+      "status": "PASS",
+      "detect_sec": 18.06,
+      "recovery_sec": 1.53,
+      "alert_cleared": true
+    },
+    {
+      "scenario": 4,
+      "name": "Software/L7 LB timeout",
+      "status": "PASS",
+      "detect_sec": "immediate (10s route timeout)",
+      "recovery_sec": "immediate",
+      "alert_cleared": true
+    },
+    {
+      "scenario": 5,
+      "name": "Container failure (K8s approx)",
+      "status": "PARTIAL",
+      "detect_sec": 12.05,
+      "recovery_sec": 11.95,
+      "alert_cleared": true
+    },
+    {
+      "scenario": 6,
+      "name": "Tomcat application timeout",
+      "status": "PASS",
+      "detect_sec": 2.0,
+      "recovery_sec": "immediate",
+      "alert_cleared": true
+    },
+    {
+      "scenario": 7,
+      "name": "Transaction count mismatch",
+      "status": "PASS",
+      "detect_sec": 29.64,
+      "recovery_sec": 10.92,
+      "alert_cleared": true
+    },
+    {
+      "scenario": 8,
+      "name": "Increased P99 latency",
+      "status": "PASS",
+      "detect_sec": 6.02,
+      "recovery_sec": "1m rate window",
+      "alert_cleared": true
+    },
+    {
+      "scenario": 9,
+      "name": "Healthy TCP, missing tx",
+      "status": "PASS",
+      "detect_sec": 12.02,
+      "recovery_sec": "immediate",
+      "alert_cleared": true
+    }
+  ],
+  "benchmark": {
+    "on": {
+      "total_attempts": 100,
+      "outcomes": {
+        "success": 100
+      },
+      "unique_tx_ids": 100,
+      "expected_tx_ids": 100,
+      "all_tx_ids_unique": true,
+      "unique_trace_ids": 100,
+      "tx_id_propagation_ok": 100,
+      "tx_id_propagation_checked": 100,
+      "trace_id_propagation_ok": 100,
+      "trace_id_propagation_checked": 100,
+      "unique_connections": 12,
+      "reused_socket_requests": 88,
+      "max_tx_on_single_conn": 10,
+      "avg_latency_ms": 13.051,
+      "p50_latency_ms": 4.634,
+      "p95_latency_ms": 67.065,
+      "p99_latency_ms": 76.023,
+      "target": "http://127.0.0.1:28080/api/tx",
+      "mode": "normal",
+      "protocol": "http1.1"
+    },
+    "off": {
+      "total_attempts": 100,
+      "outcomes": {
+        "success": 100
+      },
+      "unique_tx_ids": 100,
+      "expected_tx_ids": 100,
+      "all_tx_ids_unique": true,
+      "unique_trace_ids": 100,
+      "tx_id_propagation_ok": 100,
+      "tx_id_propagation_checked": 100,
+      "trace_id_propagation_ok": 100,
+      "trace_id_propagation_checked": 100,
+      "unique_connections": 12,
+      "reused_socket_requests": 88,
+      "max_tx_on_single_conn": 10,
+      "avg_latency_ms": 5.715,
+      "p50_latency_ms": 4.42,
+      "p95_latency_ms": 15.142,
+      "p99_latency_ms": 17.779,
+      "target": "http://127.0.0.1:28080/api/tx",
+      "mode": "normal",
+      "protocol": "http1.1"
+    },
+    "avg_delta_ms": 7.336,
+    "p95_delta_ms": 51.923,
+    "p99_delta_ms": 58.244
+  }
+}

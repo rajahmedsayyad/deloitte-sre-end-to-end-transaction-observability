@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Server port="8005" shutdown="SHUTDOWN">
+  <Listener className="org.apache.catalina.startup.VersionLoggerListener" />
+  <Listener className="org.apache.catalina.core.AprLifecycleListener" />
+  <Listener className="org.apache.catalina.core.JreMemoryLeakPreventionListener" />
+  <Listener className="org.apache.catalina.mbeans.GlobalResourcesLifecycleListener" />
+  <Listener className="org.apache.catalina.core.ThreadLocalLeakPreventionListener" />
+
+  <GlobalNamingResources>
+    <Resource name="UserDatabase" auth="Container"
+              type="org.apache.catalina.UserDatabase"
+              description="User database that can be updated and saved"
+              factory="org.apache.catalina.users.MemoryUserDatabaseFactory"
+              pathname="conf/tomcat-users.xml" />
+  </GlobalNamingResources>
+
+  <Service name="Catalina">
+    <!-- Explicit HTTP/1.1 NIO Connector tuned for persistent keep-alive and bounded concurrency -->
+    <Connector port="8080"
+               protocol="org.apache.coyote.http11.Http11NioProtocol"
+               connectionTimeout="20000"
+               keepAliveTimeout="60000"
+               maxKeepAliveRequests="100"
+               maxThreads="100"
+               minSpareThreads="10"
+               acceptCount="100"
+               maxParameterCount="1000"
+               redirectPort="8443" />
+
+    <Engine name="Catalina" defaultHost="localhost">
+      <Realm className="org.apache.catalina.realm.LockOutRealm">
+        <Realm className="org.apache.catalina.realm.UserDatabaseRealm"
+               resourceName="UserDatabase" />
+      </Realm>
+
+      <Host name="localhost" appBase="webapps" unpackWARs="true" autoDeploy="false">
+        <!-- Structured JSON HTTP access log capturing L4 port + L7 correlation IDs -->
+        <Valve className="org.apache.catalina.valves.AccessLogValve"
+               directory="logs"
+               prefix="tomcat_access"
+               suffix=".jsonl"
+               rotatable="false"
+               buffered="false"
+               pattern="{&quot;log_type&quot;:&quot;tomcat_access&quot;,&quot;ts&quot;:&quot;%{yyyy-MM-dd'T'HH:mm:ss.SSSZ}t&quot;,&quot;remote_ip&quot;:&quot;%a&quot;,&quot;remote_port&quot;:&quot;%{remote}p&quot;,&quot;local_port&quot;:&quot;%p&quot;,&quot;method&quot;:&quot;%m&quot;,&quot;uri&quot;:&quot;%U&quot;,&quot;query&quot;:&quot;%q&quot;,&quot;protocol&quot;:&quot;%H&quot;,&quot;status&quot;:%s,&quot;bytes&quot;:%B,&quot;duration_ms&quot;:%D,&quot;tx_id&quot;:&quot;%{X-Request-ID}o&quot;,&quot;trace_id&quot;:&quot;%{X-Trace-ID}o&quot;,&quot;traceparent_in&quot;:&quot;%{traceparent}i&quot;,&quot;thread&quot;:&quot;%I&quot;}" />
+      </Host>
+    </Engine>
+  </Service>
+</Server>

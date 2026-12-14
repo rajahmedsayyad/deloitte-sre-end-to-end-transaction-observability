@@ -1,0 +1,144 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "liveNow": true,
+  "panels": [
+    {
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "id": 1,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        { "expr": "sum(correlator_stage_transactions_total{stage=\"tomcat\"})", "legendFormat": "Tomcat TX", "refId": "A" }
+      ],
+      "title": "Correlated Tomcat Transactions",
+      "type": "stat"
+    },
+    {
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "id": 2,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        { "expr": "sum(tomcat_app_requests_total{status=~\"5..\"}) or vector(0)", "legendFormat": "5xx Failed/Timeout", "refId": "A" }
+      ],
+      "title": "Failed & Timed-out Transactions (5xx)",
+      "type": "stat"
+    },
+    {
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        { "expr": "correlator_tx_mismatch{pair=\"envoy_minus_tomcat\"}", "legendFormat": "Envoy - Tomcat", "refId": "A" }
+      ],
+      "title": "Transaction Count Mismatch (Envoy - Tomcat)",
+      "type": "stat"
+    },
+    {
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "id": 4,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        { "expr": "correlator_keepalive_shared_sockets", "legendFormat": "Shared Sockets", "refId": "A" }
+      ],
+      "title": "Persistent Keep-Alive Shared Sockets",
+      "type": "stat"
+    },
+    {
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "id": 5,
+      "targets": [
+        { "expr": "sum by (status) (rate(tomcat_app_requests_total[1m]))", "legendFormat": "Tomcat HTTP {{status}}", "refId": "A" },
+        { "expr": "sum by (envoy_response_code_class) (rate(envoy_http_downstream_rq_xx[1m]))", "legendFormat": "Envoy {{envoy_response_code_class}}xx", "refId": "B" }
+      ],
+      "title": "Transactions Rate: Incoming, Successful (2xx) & Failed (5xx)",
+      "type": "timeseries"
+    },
+    {
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "id": 6,
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum(rate(tomcat_app_request_duration_ms_bucket[1m])) by (le))", "legendFormat": "Tomcat P95 (ms)", "refId": "A" },
+        { "expr": "histogram_quantile(0.99, sum(rate(tomcat_app_request_duration_ms_bucket[1m])) by (le))", "legendFormat": "Tomcat P99 (ms)", "refId": "B" },
+        { "expr": "histogram_quantile(0.99, sum(rate(otel_spanmetrics_duration_milliseconds_bucket[1m])) by (le))", "legendFormat": "OTel Span P99 (ms)", "refId": "C" }
+      ],
+      "title": "Transaction Latency P95 & P99 (ms)",
+      "type": "timeseries"
+    },
+    {
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "id": 7,
+      "targets": [
+        { "expr": "router_connections_total", "legendFormat": "Router {{action}}", "refId": "A" },
+        { "expr": "fw_connections_total", "legendFormat": "Firewall {{action}}", "refId": "B" },
+        { "expr": "haproxy_frontend_current_sessions", "legendFormat": "HAProxy Active Sessions", "refId": "C" },
+        { "expr": "haproxy_backend_connection_errors_total", "legendFormat": "HAProxy Conn Errors", "refId": "D" }
+      ],
+      "title": "L3/L4 Connection Counts, Drops, Rejects & Errors (Simulated + HAProxy)",
+      "type": "timeseries"
+    },
+    {
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "id": 8,
+      "targets": [
+        { "expr": "correlator_stage_transactions_total", "legendFormat": "Stage {{stage}}", "refId": "A" },
+        { "expr": "correlator_rca_findings_total", "legendFormat": "RCA {{classification}} ({{hop}})", "refId": "B" }
+      ],
+      "title": "Cross-Hop Stage Reconciliation & RCA Findings (CONFIRMED / INFERRED)",
+      "type": "timeseries"
+    },
+    {
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 20 },
+      "id": 9,
+      "targets": [
+        { "expr": "up{job=~\"synthetic-router|synthetic-firewall|haproxy-l4|envoy-l7|tomcat-app\"}", "legendFormat": "{{job}} up", "refId": "A" },
+        { "expr": "tomcat_app_inflight_requests", "legendFormat": "Tomcat In-Flight", "refId": "B" },
+        { "expr": "haproxy_backend_status{proxy=\"bk_envoy_l7\",state=\"UP\"}", "legendFormat": "HAProxy->Envoy UP", "refId": "C" }
+      ],
+      "title": "Traffic Path & Proxy/Tomcat Health",
+      "type": "timeseries"
+    },
+    {
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 20 },
+      "id": 10,
+      "targets": [
+        { "expr": "up{job=~\"prometheus|otel-collector|otel-spanmetrics|correlator\"}", "legendFormat": "{{job}} up", "refId": "A" },
+        { "expr": "rate(otelcol_receiver_accepted_spans_total[1m])", "legendFormat": "OTel Collector Spans/s", "refId": "B" },
+        { "expr": "jvm_heap_used_bytes / 1048576", "legendFormat": "Tomcat Heap MiB", "refId": "C" }
+      ],
+      "title": "Telemetry Pipeline Health & JVM Heap (Out-of-Band)",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "style": "dark",
+  "tags": ["deloitte-sre", "observability", "phase3"],
+  "templating": { "list": [] },
+  "time": { "from": "now-15m", "to": "now" },
+  "timezone": "utc",
+  "title": "Deloitte SRE - End-to-End Transaction Observability (Phase 3)",
+  "uid": "deloitte-tx-obs-phase3",
+  "version": 1
+}

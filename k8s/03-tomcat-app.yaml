@@ -1,0 +1,139 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: tomcat-app
+  namespace: deloitte-tx-obs
+  labels:
+    app: tomcat-app
+spec:
+  # Headless Service so Envoy STRICT_DNS + ROUND_ROBIN load-balances L7 requests across both Pod IPs
+  clusterIP: None
+  selector:
+    app: tomcat-app
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tomcat-app
+  namespace: deloitte-tx-obs
+  labels:
+    app: tomcat-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: tomcat-app
+  template:
+    metadata:
+      labels:
+        app: tomcat-app
+    spec:
+      # Spread 2 replicas per ReplicaSet hash across nodes (ignores Terminating old pods during rollouts)
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          matchLabelKeys:
+            - pod-template-hash
+          labelSelector:
+            matchLabels:
+              app: tomcat-app
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: tomcat-app
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: tomcat-app
+          image: docker.io/library/deloitte-obs-tomcat:phase2
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: ENABLE_OTEL_AGENT
+              value: "true"
+            - name: OTEL_SERVICE_NAME
+              value: tomcat-observability-app
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://otel-collector.deloitte-tx-obs.svc.cluster.local:4317
+            - name: OTEL_TRACES_EXPORTER
+              value: otlp
+            - name: OTEL_METRICS_EXPORTER
+              value: none
+            - name: OTEL_LOGS_EXPORTER
+              value: none
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 45
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 150m
+              memory: 256Mi
+            limits:
+              cpu: 750m
+              memory: 512Mi
+          volumeMounts:
+            - name: tomcat-logs
+              mountPath: /usr/local/tomcat/logs
+        - name: tomcat-log-shipper
+          image: python:3.12.5-alpine
+          command:
+            - python
+            - /opt/correlator/log_shipper.py
+            - --file
+            - /usr/local/tomcat/logs/tomcat_access.jsonl
+            - --url
+            - http://correlator.deloitte-tx-obs.svc.cluster.local:9105/ingest/tomcat
+          resources:
+            requests:
+              cpu: 20m
+              memory: 24Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /opt/correlator
+              readOnly: true
+            - name: tomcat-logs
+              mountPath: /usr/local/tomcat/logs
+              readOnly: true
+      volumes:
+        - name: scripts
+          configMap:
+            name: obs-python-scripts
+        - name: tomcat-logs
+          emptyDir: {}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: tomcat-app-pdb
+  namespace: deloitte-tx-obs
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: tomcat-app

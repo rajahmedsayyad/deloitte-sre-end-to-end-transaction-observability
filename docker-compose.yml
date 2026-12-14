@@ -1,0 +1,303 @@
+name: deloitte-tx-observability
+
+networks:
+  obs_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+
+volumes:
+  obs_logs:
+  tomcat_logs:
+  prometheus_data:
+  grafana_data:
+
+services:
+  # ---------------------------------------------------------------------------
+  # 1. Synthetic Router (L3/L4 TCP Hop Simulation - Non-HTTP-Inspecting)
+  # ---------------------------------------------------------------------------
+  synthetic-router:
+    image: ${PYTHON_IMAGE:-python:3.12.5-alpine}
+    container_name: obs-synthetic-router
+    command:
+      - python
+      - /opt/synthetic/tcp_hop_simulator.py
+      - --role
+      - router
+      - --listen-port
+      - "18080"
+      - --upstream-host
+      - synthetic-firewall
+      - --upstream-port
+      - "18080"
+      - --control-port
+      - "9101"
+      - --log-file
+      - /var/log/obs/router.jsonl
+    ports:
+      - "127.0.0.1:${ROUTER_INGRESS_PORT:-28080}:18080"
+      - "127.0.0.1:${ROUTER_CONTROL_PORT:-29101}:9101"
+    volumes:
+      - ./synthetic:/opt/synthetic:ro
+      - obs_logs:/var/log/obs
+    networks:
+      obs_net:
+        ipv4_address: 172.28.0.10
+    depends_on:
+      correlator:
+        condition: service_healthy
+      synthetic-firewall:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9101/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    mem_limit: 96m
+    cpus: 0.25
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # 2. Synthetic Firewall (L4 NAT / Conntrack Simulation - Non-HTTP-Inspecting)
+  # ---------------------------------------------------------------------------
+  synthetic-firewall:
+    image: ${PYTHON_IMAGE:-python:3.12.5-alpine}
+    container_name: obs-synthetic-firewall
+    command:
+      - python
+      - /opt/synthetic/tcp_hop_simulator.py
+      - --role
+      - firewall
+      - --listen-port
+      - "18080"
+      - --upstream-host
+      - haproxy-l4
+      - --upstream-port
+      - "18080"
+      - --control-port
+      - "9102"
+      - --log-file
+      - /var/log/obs/firewall.jsonl
+    ports:
+      - "127.0.0.1:${FIREWALL_CONTROL_PORT:-29102}:9102"
+    volumes:
+      - ./synthetic:/opt/synthetic:ro
+      - obs_logs:/var/log/obs
+    networks:
+      obs_net:
+        ipv4_address: 172.28.0.11
+    depends_on:
+      correlator:
+        condition: service_healthy
+      haproxy-l4:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9102/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    mem_limit: 96m
+    cpus: 0.25
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # 3. Physical Load Balancer Simulation (HAProxy L4 TCP Mode)
+  # ---------------------------------------------------------------------------
+  haproxy-l4:
+    image: ${HAPROXY_IMAGE:-haproxy:2.9.9-alpine}
+    container_name: obs-haproxy-l4
+    ports:
+      - "127.0.0.1:${HAPROXY_STATS_PORT:-28404}:8404"
+    volumes:
+      - ./monitoring/haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    networks:
+      obs_net:
+        ipv4_address: 172.28.0.12
+    depends_on:
+      - envoy-l7
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8404/stats >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    mem_limit: 96m
+    cpus: 0.25
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # 4. Software Load Balancer (Envoy L7 Proxy - X-Request-ID & W3C Traceparent)
+  # ---------------------------------------------------------------------------
+  envoy-l7:
+    image: ${ENVOY_IMAGE:-envoyproxy/envoy:v1.31.2}
+    container_name: obs-envoy-l7
+    command: ["envoy", "-c", "/etc/envoy/envoy.yaml", "--file-flush-interval-msec", "500"]
+    ports:
+      - "127.0.0.1:${ENVOY_ADMIN_PORT:-29901}:9901"
+    volumes:
+      - ./monitoring/envoy/envoy.yaml:/etc/envoy/envoy.yaml:ro
+      - obs_logs:/var/log/obs
+    networks:
+      obs_net:
+        ipv4_address: 172.28.0.13
+    depends_on:
+      tomcat-app:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+      correlator:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9901 && printf 'GET /ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && [[ \"$(cat <&3)\" == *LIVE* ]]"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    mem_limit: 192m
+    cpus: 0.35
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # 5. Tomcat Application (Phase 2 Build + Non-Blocking OTel Java Agent)
+  # ---------------------------------------------------------------------------
+  tomcat-app:
+    build:
+      context: ./app
+    image: deloitte-obs-tomcat:phase2
+    container_name: obs-tomcat-app
+    environment:
+      - ENABLE_OTEL_AGENT=true
+      - OTEL_SERVICE_NAME=tomcat-observability-app
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+      - OTEL_TRACES_EXPORTER=otlp
+      - OTEL_METRICS_EXPORTER=none
+      - OTEL_LOGS_EXPORTER=none
+    volumes:
+      - tomcat_logs:/usr/local/tomcat/logs
+    networks:
+      obs_net:
+        ipv4_address: 172.28.0.14
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      start_period: 45s
+      retries: 5
+    mem_limit: 512m
+    cpus: 1.0
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # 6. Out-of-Band OpenTelemetry Collector (Traces -> Spanmetrics + JSONL File)
+  # ---------------------------------------------------------------------------
+  otel-collector:
+    image: ${OTEL_COLLECTOR_IMAGE:-otel/opentelemetry-collector-contrib:0.111.0}
+    container_name: obs-otel-collector
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    ports:
+      - "127.0.0.1:${OTEL_GRPC_PORT:-24317}:4317"
+      - "127.0.0.1:${OTEL_HTTP_PORT:-24318}:4318"
+    volumes:
+      - ./monitoring/otel/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro
+      - obs_logs:/var/log/obs
+    depends_on:
+      correlator:
+        condition: service_healthy
+    networks:
+      obs_net:
+        ipv4_address: 172.28.0.15
+    mem_limit: 256m
+    cpus: 0.30
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # 7. Python Correlation & Reconciliation Engine + HAProxy Syslog Receiver
+  # ---------------------------------------------------------------------------
+  correlator:
+    image: ${PYTHON_IMAGE:-python:3.12.5-alpine}
+    container_name: obs-correlator
+    command:
+      - python
+      - /opt/correlator/correlator_service.py
+      - --log-dir
+      - /var/log/obs
+      - --tomcat-log
+      - /tomcat-logs/tomcat_access.jsonl
+      - --http-port
+      - "9105"
+      - --syslog-port
+      - "5514"
+    ports:
+      - "127.0.0.1:${CORRELATOR_PORT:-29105}:9105"
+    volumes:
+      - ./correlator:/opt/correlator:ro
+      - obs_logs:/var/log/obs
+      - tomcat_logs:/tomcat-logs:ro
+    networks:
+      obs_net:
+        ipv4_address: 172.28.0.20
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9105/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    mem_limit: 128m
+    cpus: 0.25
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # 8. Prometheus (Metrics & Alert Evaluation)
+  # ---------------------------------------------------------------------------
+  prometheus:
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v2.53.0}
+    container_name: obs-prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=2d"
+      - "--web.enable-lifecycle"
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-29090}:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      obs_net:
+        ipv4_address: 172.28.0.21
+    depends_on:
+      - synthetic-router
+      - synthetic-firewall
+      - haproxy-l4
+      - envoy-l7
+      - tomcat-app
+      - otel-collector
+      - correlator
+    mem_limit: 256m
+    cpus: 0.30
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # 9. Grafana (Unified Transaction & Connection Observability Dashboard)
+  # ---------------------------------------------------------------------------
+  grafana:
+    image: ${GRAFANA_IMAGE:-grafana/grafana:11.1.0}
+    container_name: obs-grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-deloitte-sre-local}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_AUTH_ANONYMOUS_ENABLED=false
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-23000}:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    networks:
+      obs_net:
+        ipv4_address: 172.28.0.22
+    depends_on:
+      - prometheus
+    mem_limit: 256m
+    cpus: 0.30
+    restart: unless-stopped

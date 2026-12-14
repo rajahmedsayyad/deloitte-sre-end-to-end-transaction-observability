@@ -1,0 +1,37 @@
+sequenceDiagram
+    autonumber
+    participant C as Client Generator
+    participant R as Router (L3 Flow)
+    participant FW as Firewall (conntrack/NAT)
+    participant PLB as Physical L4 LB (HAProxy TCP)
+    participant SLB as Software L7 LB (Envoy/NGINX)
+    participant APP as Tomcat App (OTel + JSON)
+    participant CORR as Python Correlator (Async)
+
+    Note over C,PLB: L3/L4 Connection Plane ONLY (5-tuple + NAT, NO X-Request-ID visibility)
+    C->>R: TCP SYN (10.10.1.5:51234 -> VIP:80)
+    R-->>CORR: Flow record (src/dst IP, port, bytes, packets, duration)
+    R->>FW: Forward TCP SYN
+    FW-->>CORR: conntrack + SNAT/DNAT event (orig 5-tuple -> nat_src:40112)
+    FW->>PLB: Forward TCP (nat_src:40112 -> VIP:80)
+    PLB-->>CORR: L4 session event (conn_id=c-901, frontend=40112, backend_snat=172.20.0.10:55210)
+    PLB->>SLB: Forward TCP stream (172.20.0.10:55210 -> L7:8080)
+
+    Note over C,APP: Single Persistent HTTP Keep-Alive TCP Connection (conn_id=c-901)
+    rect rgb(235, 245, 255)
+        C->>SLB: HTTP/1.1 GET /api/tx (Tx #1 on same socket)
+        SLB->>SLB: Inject X-Request-ID=tx-001 & W3C traceparent
+        SLB-->>CORR: L7 access log (tx-001, trace_id, src=172.20.0.10:55210, conn_id)
+        SLB->>APP: HTTP Request + X-Request-ID=tx-001 + traceparent
+        APP-->>CORR: App JSON log + OTel Span (tx-001, trace_id, status=200, latency_ms)
+        APP-->>C: HTTP 200 OK (via SLB -> PLB -> FW -> R)
+    end
+
+    rect rgb(255, 243, 235)
+        C->>SLB: HTTP/1.1 POST /api/tx (Tx #2 on SAME keep-alive socket!)
+        SLB->>SLB: Inject X-Request-ID=tx-002 & new W3C traceparent
+        SLB-->>CORR: L7 access log (tx-002, same src=172.20.0.10:55210)
+        SLB--xAPP: Upstream timeout / Tomcat pool stall (504 / drop)
+        Note over CORR: Join tx-002 upstream socket (55210) -> PLB session -> FW NAT -> Router flow
+        CORR->>CORR: Classify RCA: CONFIRMED (L7 504 + missing/errored Tomcat span) vs INFERRED (TCP up, L7 absent)
+    end

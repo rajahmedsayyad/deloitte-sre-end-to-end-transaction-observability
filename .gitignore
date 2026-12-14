@@ -1,0 +1,27 @@
+# Local env & secrets (never commit .env or kubeconfigs)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*credentials*
+*secret*
+*kubeconfig*
+*.tfvars
+*.tar
+*.tar.gz
+*.tgz
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# Temp & runtime logs
+*.tmp
+*.log
+evidence/*.tmp
+.DS_Store
+Thumbs.db

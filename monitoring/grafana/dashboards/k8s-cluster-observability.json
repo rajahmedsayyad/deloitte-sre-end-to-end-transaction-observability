@@ -1,0 +1,82 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "graphTooltip": 1,
+  "id": null,
+  "liveNow": true,
+  "panels": [
+    {
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "id": 1,
+      "targets": [{ "expr": "sum(kube_node_status_condition{condition=\"Ready\",status=\"true\"})", "refId": "A" }],
+      "title": "K3s Ready Nodes",
+      "type": "stat"
+    },
+    {
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "id": 2,
+      "targets": [{ "expr": "sum(kube_pod_status_ready{namespace=\"deloitte-tx-obs\",condition=\"true\"})", "refId": "A" }],
+      "title": "Ready Pods (deloitte-tx-obs)",
+      "type": "stat"
+    },
+    {
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "id": 3,
+      "targets": [{ "expr": "sum(kube_pod_status_ready{namespace=\"deloitte-tx-obs\",pod=~\"tomcat-app.*\",condition=\"true\"})", "refId": "A" }],
+      "title": "Ready Tomcat Replicas",
+      "type": "stat"
+    },
+    {
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "id": 4,
+      "targets": [{ "expr": "sum(kube_pod_container_status_restarts_total{namespace=\"deloitte-tx-obs\"})", "refId": "A" }],
+      "title": "Total Container Restarts",
+      "type": "stat"
+    },
+    {
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "id": 5,
+      "targets": [
+        { "expr": "100 - (avg by (node) (rate(node_cpu_seconds_total{mode=\"idle\"}[1m])) * 100)", "legendFormat": "{{node}} CPU %", "refId": "A" }
+      ],
+      "title": "K3s Node CPU Usage (%)",
+      "type": "timeseries"
+    },
+    {
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "id": 6,
+      "targets": [
+        { "expr": "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100", "legendFormat": "{{node}} Mem %", "refId": "A" }
+      ],
+      "title": "K3s Node Memory Usage (%)",
+      "type": "timeseries"
+    },
+    {
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "id": 7,
+      "targets": [
+        { "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"deloitte-tx-obs\",container!=\"\",pod!=\"\"}[1m]))", "legendFormat": "{{pod}}", "refId": "A" }
+      ],
+      "title": "Pod CPU Usage (cores)",
+      "type": "timeseries"
+    },
+    {
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "id": 8,
+      "targets": [
+        { "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"deloitte-tx-obs\",container!=\"\",pod!=\"\"}) / 1048576", "legendFormat": "{{pod}} (MiB)", "refId": "A" }
+      ],
+      "title": "Pod Memory Working Set (MiB)",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "style": "dark",
+  "tags": ["deloitte-sre", "k3s", "phase5"],
+  "time": { "from": "now-15m", "to": "now" },
+  "timezone": "utc",
+  "title": "Deloitte SRE - K3s Cluster & Pod Observability (Phase 5)",
+  "uid": "deloitte-k3s-obs-phase5",
+  "version": 1
+}
