@@ -1,6 +1,6 @@
-# Resource Budget — 8 GiB RAM EC2 M-Family Instance (`Ubuntu 24.04 + K3s`)
+# Resource Budget & Measured Footprint (`Ubuntu 24.04 + AWS K3s`)
 
-Target host assumption: **1 × AWS M-family instance** (`m6i.large` or `m7i-flex.large`: **2 vCPU, 8 GiB RAM, 30–40 GB EBS `gp3`**) in `ap-south-1` (no resources deployed yet).
+Initial target host assumption: **1 × AWS M-family instance** (`m6i.large` or `m7i-flex.large`: **2 vCPU, 8 GiB RAM, 30 GB EBS `gp3`**) in `ap-south-1`. In Phases 5–7, the cluster expanded cleanly to **2 × `m7i-flex.large` nodes** (`k3s-server` in `ap-south-1a` and `k3s-agent` in `ap-south-1b`) to test multi-node K3s failover and pod spread.
 
 ---
 
@@ -38,3 +38,19 @@ Target host assumption: **1 × AWS M-family instance** (`m6i.large` or `m7i-flex
    - If concurrent load generation pushes 2 vCPU above 85% or RSS climbs, **Tempo** can be omitted first while preserving `trace_id` / `span_id` inside `OTel Collector` file/Loki JSON logs (`384 MiB` saved immediately).
 4. **Add Later (If Moving to Production):**
    - Multi-node EKS (`m6i.xlarge`+), Cilium Hubble eBPF, HA Prometheus/Mimir, Alertmanager + PagerDuty/Slack receivers, and hardware `GoFlow2` + `snmp_exporter`.
+
+---
+
+## 3. Actual Measured Two-Node AWS K3s Footprint (Phase 7)
+
+Observed via `kubectl top nodes` and `kubectl top pods -n deloitte-tx-obs` on the live `m7i-flex.large` pair (`v1.37.3+k3s1`, Ubuntu 24.04):
+- **`k3s-server` (`ap-south-1a`):** `91m` CPU (`4%`), `1,569 MiB` RAM (`20%`)
+- **`k3s-agent` (`ap-south-1b`):** `43m` CPU (`2%`), `823 MiB` RAM (`10%`)
+- **Spread Data-Plane Pods (x2 each):** `tomcat-app` (`236 MiB` × 2), `synthetic-router` (`29 MiB` × 2), `synthetic-firewall` (`29 MiB` × 2), `envoy-l7` (`26 MiB` × 2), `haproxy-l4` (`7 MiB` × 2), `node-exporter` (`9 MiB` / `8 MiB`).
+- **Singletons:** `prometheus` (`136 MiB`), `otel-collector` (`69 MiB`), `grafana` (`54 MiB`), `correlator` (`39 MiB` normal; requires bounded log rotation because unbounded `emptyDir` growth caused `OOMKilled` at `192 MiB` after >6h), `kube-state-metrics` (`12 MiB`).
+
+## 4. Measured Telemetry Overhead (`evidence/overhead-benchmark.md`)
+
+On `100` HTTP/1.1 requests (`concurrency=4`, `10` requests/keep-alive socket) comparing OTel Agent + Collector OFF vs Full Telemetry ON:
+- Success rate: `100/100` in both cases (`0` failures).
+- Average latency: `5.715 ms` (OFF) vs `13.051 ms` (ON), `+7.336 ms` delta (`P50 +0.214 ms`, `P99 17.779 ms -> 76.023 ms` in local Docker Compose).

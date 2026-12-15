@@ -20,7 +20,10 @@ Out-of-band telemetry flows into `otel-collector`, `correlator` (UDP syslog `:55
 - [docs/architecture.md](docs/architecture.md) — Two-node K3s topology, two-track correlation design, resilience & PDBs.
 - [docs/requirements-matrix.md](docs/requirements-matrix.md) — Fully tested vs. partially simulated vs. unimplemented items.
 - [docs/nine-scenario-test-plan.md](docs/nine-scenario-test-plan.md) — All 9 mandatory failure scenarios and K3s verdicts.
-- [docs/limitations-and-boundaries.md](docs/limitations-and-boundaries.md) — Hardware-vs-simulation boundaries and `local-path` RWO PVC constraints.
+- [docs/resource-budget.md](docs/resource-budget.md) — 8 GiB EC2 sizing budget, measured K3s CPU/memory (`kubectl top`), and telemetry overhead.
+- [docs/operational-runbooks.md](docs/operational-runbooks.md) — Detection, triage, recovery, and rollback runbooks for L3/L4, L7, K3s, and Correlator incidents.
+- [docs/limitations-and-boundaries.md](docs/limitations-and-boundaries.md) — Hardware-vs-simulation boundaries, `local-path` RWO PVC constraints, and `correlator` log rotation gap.
+- [evidence/overhead-benchmark.md](evidence/overhead-benchmark.md) — Telemetry enabled vs. disabled latency & container RSS comparison (`100` requests, `c=4`).
 
 ---
 
@@ -67,16 +70,32 @@ python scripts/run_phase7_k3s_scenarios.py
 ## Repository Structure
 
 ```text
-├── app/tomcat/              # Java 17 / Tomcat 10 servlet + /api/tx, /health, /metrics
-├── correlator/              # Python log/trace reconciliation engine + Prometheus exporter (:9105)
-├── docs/                    # Architecture, requirements matrix, test plan, resource budget, limitations
+├── app/                     # Java 17 / Tomcat 10 servlet app (Dockerfile, server.xml, /api/tx, /health, /metrics)
+├── correlator/              # Python log/trace reconciliation engine, log shipper, unit tests & exporter (:9105)
+├── diagrams/                # Mermaid architecture & correlation-flow diagrams
+├── docs/                    # Architecture, requirements matrix, test plan, runbooks, resource budget, limitations
 ├── evidence/                # Phase 4 (Docker), Phase 5 (K3s deploy), Phase 6 (Node failure), Phase 7 (Resilience + Grafana PNGs)
-├── generator/               # Python keep-alive transaction generator (X-Request-ID + W3C traceparent)
+├── generator/               # Python keep-alive transaction generator (X-Request-ID + W3C traceparent) & unit tests
 ├── k8s/                     # Pinned K3s manifests (Deployments, Services, PDBs, Prometheus Pod SD, Grafana)
-├── monitoring/              # OTel Collector, Prometheus configs + alert rules, provisioned Grafana dashboards
-├── proxies/                 # HAProxy L4, Envoy L7, and synthetic router/firewall emitters + log shippers
+├── monitoring/              # HAProxy, Envoy, OTel Collector, Prometheus configs + alert rules, Grafana dashboards
 ├── scripts/                 # Phase 2/3/4/5/6/7 deployment and automated validation runners
-├── tests/                   # Unit and integration tests
+├── synthetic/               # Synthetic L3 router & L4 firewall Python flow/ACL simulators
 ├── .env.example             # Pinned image versions & non-secret template defaults
 └── docker-compose.yml       # Local multi-hop Docker Compose stack (host ports 2xxxx)
 ```
+
+---
+
+## Cleanup & Destructive Warnings
+
+```bash
+# Local Docker Compose stop (preserves named volumes)
+docker compose down
+
+# K3s application namespace teardown (only AFTER evaluation concludes)
+sudo kubectl delete namespace deloitte-tx-obs
+```
+
+- **Destructive Warnings:**
+  - `docker compose down -v` deletes local Prometheus TSDB and Grafana persistent volumes; never use `-v` while preserving evidence.
+  - Keep both AWS `m7i-flex.large` EC2 instances and Elastic IPs running until assessment review finishes; terminating EC2 instances or deleting `deloitte-tx-obs` removes the live K3s cluster and `local-path` PVCs.
